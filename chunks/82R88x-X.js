@@ -1,0 +1,1 @@
+const A="data:image/webp;base64,UklGRmwAAABXRUJQVlA4TF8AAAAvScE7ABcgFkyA9uavloZAIGHIX3KDBQIJW1bbP//xLwjURrKV4NYfdEZO/OrEIbSI/hNI2rgS5xFIZwlA8FkRgCNz+/7720BvddNzJxG/YfKZZctBfxLZ8or9/vvaIAA=";export{A as default};

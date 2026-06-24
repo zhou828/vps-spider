@@ -1,0 +1,22 @@
+# VPS Monitor Dependencies
+
+# Web Framework
+flask>=3.0.3,<4.0.0
+flask-cors>=4.0.0,<5.0.0
+werkzeug>=3.0.0,<4.0.0
+
+# Spider
+requests>=2.28.0
+beautifulsoup4>=4.11.0
+lxml>=4.9.0
+
+# Scheduler
+apscheduler>=3.10.0
+
+# Database (optional)
+# pymysql>=1.1.0  # Uncomment for MySQL support
+# psycopg2-binary>=2.9.0  # Uncomment for PostgreSQL support
+
+# Development
+# pytest>=7.0.0
+# pytest-cov>=4.0.0

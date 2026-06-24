@@ -1,0 +1,518 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VPS Monitor - VPS 监控台</title>
+    <script>
+        (function () {
+            try {
+                var storageKey = "vps-theme-mode";
+                var storedMode = localStorage.getItem(storageKey) || "system";
+                var prefersLight = window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches;
+                var resolvedTheme = storedMode === "system" ? (prefersLight ? "light" : "dark") : storedMode;
+                document.documentElement.setAttribute("data-theme-mode", storedMode);
+                document.documentElement.setAttribute("data-theme", resolvedTheme);
+                document.documentElement.style.colorScheme = resolvedTheme;
+            } catch (error) {
+                document.documentElement.setAttribute("data-theme-mode", "system");
+                document.documentElement.setAttribute("data-theme", "dark");
+                document.documentElement.style.colorScheme = "dark";
+            }
+        })();
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="static/style.css">
+</head>
+<body>
+    <div class="app-shell">
+        <aside class="sidebar">
+            <div class="logo">
+                <span class="logo-icon"><i data-lucide="server-cog"></i></span>
+                <div class="logo-copy">
+                    <span class="logo-text">VPS Monitor</span>
+                    <span class="logo-subtitle">Control Console</span>
+                </div>
+            </div>
+
+            <nav class="nav-menu" aria-label="主导航">
+                <a href="#" class="nav-item active" data-view="products" aria-current="page">
+                    <span class="nav-icon"><i data-lucide="table-properties"></i></span>
+                    <span class="nav-label">产品列表</span>
+                </a>
+                <a href="#" class="nav-item" data-view="chart">
+                    <span class="nav-icon"><i data-lucide="chart-no-axes-combined"></i></span>
+                    <span class="nav-label">价格走势</span>
+                </a>
+                <a href="#" class="nav-item" data-view="sites">
+                    <span class="nav-icon"><i data-lucide="globe"></i></span>
+                    <span class="nav-label">网站管理</span>
+                </a>
+                <a href="#" class="nav-item" data-view="monitor">
+                    <span class="nav-icon"><i data-lucide="radar"></i></span>
+                    <span class="nav-label">定时监控</span>
+                </a>
+            </nav>
+
+            <div class="sidebar-footer">
+                <button id="refreshBtn" class="action-btn" type="button">
+                    <span class="btn-icon"><i data-lucide="refresh-cw"></i></span>
+                    <span class="action-label">刷新当前视图</span>
+                </button>
+            </div>
+        </aside>
+
+        <main class="main-content">
+            <header class="header">
+                <div class="header-title">
+                    <span class="eyebrow">Operations Dashboard</span>
+                    <h1 id="pageTitle">产品列表</h1>
+                    <span class="header-subtitle" id="totalCount">正在加载产品数据...</span>
+                </div>
+                <div class="header-actions">
+                    <div class="theme-toggle" role="group" aria-label="主题模式">
+                        <button type="button" class="theme-option" data-theme-mode="system">跟随系统</button>
+                        <button type="button" class="theme-option" data-theme-mode="light">浅色</button>
+                        <button type="button" class="theme-option" data-theme-mode="dark">深色</button>
+                    </div>
+                    <div class="live-status">
+                        <span class="status-dot"></span>
+                        <span class="status-text">实时视图</span>
+                    </div>
+                    <div class="header-note" id="headerNote">聚焦当前 VPS 在售数据与站点配置。</div>
+                </div>
+            </header>
+
+            <section class="overview-grid" id="overviewGrid" aria-label="数据概览">
+                <article class="overview-card">
+                    <div class="overview-label">总产品数</div>
+                    <div class="overview-value">--</div>
+                    <div class="overview-meta">等待加载</div>
+                </article>
+                <article class="overview-card">
+                    <div class="overview-label">筛选结果</div>
+                    <div class="overview-value">--</div>
+                    <div class="overview-meta">等待加载</div>
+                </article>
+                <article class="overview-card">
+                    <div class="overview-label">启用站点</div>
+                    <div class="overview-value">--</div>
+                    <div class="overview-meta">等待加载</div>
+                </article>
+                <article class="overview-card">
+                    <div class="overview-label">当前视图</div>
+                    <div class="overview-value">--</div>
+                    <div class="overview-meta">等待加载</div>
+                </article>
+            </section>
+
+            <div class="view" id="productsView">
+                <section class="panel filters-panel">
+                    <div class="panel-heading">
+                        <div>
+                            <h2>筛选条件</h2>
+                            <p>优先使用常用筛选，快速定位目标方案。</p>
+                        </div>
+                    </div>
+
+                    <div class="filters-bar">
+                        <div class="filter-group">
+                            <label for="siteFilter">IDC 厂商</label>
+                            <select id="siteFilter" class="filter-select">
+                                <option value="">全部站点</option>
+                            </select>
+                        </div>
+                        <div class="filter-group filter-group-wide">
+                            <label for="nameFilter">名称搜索</label>
+                            <input type="text" id="nameFilter" class="filter-input" placeholder="搜索产品名称...">
+                        </div>
+                        <div class="filter-group">
+                            <label>价格区间</label>
+                            <div class="price-range">
+                                <input type="number" id="minPrice" class="filter-input" placeholder="最低">
+                                <span class="range-divider">-</span>
+                                <input type="number" id="maxPrice" class="filter-input" placeholder="最高">
+                            </div>
+                        </div>
+                        <div class="filter-group">
+                            <label for="cpuFilter">CPU</label>
+                            <input type="text" id="cpuFilter" class="filter-input" placeholder="如: 2核">
+                        </div>
+                        <div class="filter-group">
+                            <label for="ramFilter">内存</label>
+                            <input type="text" id="ramFilter" class="filter-input" placeholder="如: 4GB">
+                        </div>
+                        <div class="filter-group">
+                            <label for="statusFilter">库存状态</label>
+                            <select id="statusFilter" class="filter-select">
+                                <option value="">全部状态</option>
+                                <option value="in_stock">有货</option>
+                                <option value="out_of_stock">售罄</option>
+                            </select>
+                        </div>
+                        <div class="filter-group filter-group-action">
+                            <label>&nbsp;</label>
+                            <button id="applyFilters" class="filter-btn primary filter-btn-full" type="button">查询</button>
+                        </div>
+                    </div>
+
+                    <div class="active-filters" id="activeFilters">
+                        <span class="active-filters-label">当前筛选</span>
+                        <div class="active-filters-list" id="activeFiltersList">
+                            <span class="filter-chip muted">未应用筛选</span>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="panel table-panel">
+                    <div class="panel-heading compact">
+                        <div>
+                            <h2>产品明细</h2>
+                            <p>桌面端优先表格浏览，移动端自动切换卡片布局，默认按价格从低到高排序。</p>
+                        </div>
+                    </div>
+
+                    <div class="table-container">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th><button class="sort-button" type="button" data-sort-by="name">产品名称</button></th>
+                                    <th><button class="sort-button" type="button" data-sort-by="site_name">厂商</button></th>
+                                    <th><button class="sort-button active" type="button" data-sort-by="price">价格 <span class="sort-indicator">↑</span></button></th>
+                                    <th>CPU</th>
+                                    <th>内存</th>
+                                    <th>硬盘</th>
+                                    <th>带宽</th>
+                                    <th><button class="sort-button" type="button" data-sort-by="location">位置</button></th>
+                                    <th><button class="sort-button" type="button" data-sort-by="created_at">抓取时间</button></th>
+                                    <th>操作</th>
+                                </tr>
+                            </thead>
+                            <tbody id="productsTableBody">
+                                <tr class="loading-row">
+                                    <td colspan="10">正在加载...</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div class="products-mobile-grid" id="productsMobileGrid" aria-live="polite"></div>
+                </section>
+
+                <div class="pagination">
+                    <button id="prevPage" class="page-btn" type="button" aria-label="上一页">
+                        <i data-lucide="chevron-left"></i>
+                    </button>
+                    <span class="page-info">第 <span id="currentPage">1</span> / <span id="totalPages">1</span> 页</span>
+                    <button id="nextPage" class="page-btn" type="button" aria-label="下一页">
+                        <i data-lucide="chevron-right"></i>
+                    </button>
+                </div>
+            </div>
+
+            <div class="view hidden" id="chartView">
+                <section class="panel">
+                    <div class="panel-heading">
+                        <div>
+                            <h2>价格走势视图</h2>
+                            <p>按站点观察最近时段的平均价格变化。</p>
+                        </div>
+                    </div>
+
+                    <div class="chart-controls">
+                        <div class="filter-group">
+                            <label for="chartSiteFilter">选择厂商</label>
+                            <select id="chartSiteFilter" class="filter-select">
+                                <option value="">全部站点</option>
+                            </select>
+                        </div>
+                        <div class="filter-group">
+                            <label for="chartDays">时间范围</label>
+                            <select id="chartDays" class="filter-select">
+                                <option value="7">最近 7 天</option>
+                                <option value="30" selected>最近 30 天</option>
+                                <option value="90">最近 90 天</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="summary-band" id="chartSummary">
+                        <div class="summary-pill">
+                            <span class="summary-pill-label">当前站点</span>
+                            <span class="summary-pill-value">全部站点</span>
+                        </div>
+                        <div class="summary-pill">
+                            <span class="summary-pill-label">时间窗口</span>
+                            <span class="summary-pill-value">最近 30 天</span>
+                        </div>
+                        <div class="summary-pill">
+                            <span class="summary-pill-label">可用曲线</span>
+                            <span class="summary-pill-value">0</span>
+                        </div>
+                    </div>
+
+                    <div class="chart-container">
+                        <div id="priceChart"></div>
+                    </div>
+                </section>
+            </div>
+
+            <div class="view hidden" id="sitesView">
+                <section class="panel">
+                    <div class="panel-heading">
+                        <div>
+                            <h2>网站配置</h2>
+                            <p>管理抓取目标站点，并维护基础抓取入口配置。</p>
+                        </div>
+                        <div class="toolbar-actions">
+                            <button id="crawlAllBtn" class="action-btn action-btn-inline" type="button">
+                                <span class="btn-icon"><i data-lucide="scan-search"></i></span>
+                                <span>抓取全部网站</span>
+                            </button>
+                            <button id="addSiteBtn" class="action-btn primary action-btn-inline" type="button">
+                                <span class="btn-icon"><i data-lucide="plus"></i></span>
+                                <span>新增网站</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="summary-band" id="sitesSummary">
+                        <div class="summary-pill">
+                            <span class="summary-pill-label">总配置</span>
+                            <span class="summary-pill-value">0</span>
+                        </div>
+                        <div class="summary-pill">
+                            <span class="summary-pill-label">启用中</span>
+                            <span class="summary-pill-value">0</span>
+                        </div>
+                        <div class="summary-pill">
+                            <span class="summary-pill-label">当前模式</span>
+                            <span class="summary-pill-value">手动维护</span>
+                        </div>
+                    </div>
+
+                    <div class="sites-grid" id="sitesGrid"></div>
+                </section>
+            </div>
+
+            <div class="view hidden" id="monitorView">
+                <section class="panel">
+                    <div class="panel-heading">
+                        <div>
+                            <h2>全局监控设置</h2>
+                            <p>配置定时扫描开关、默认通知规则和全局通知渠道。</p>
+                        </div>
+                        <div class="toolbar-actions">
+                            <button id="runAllMonitorBtn" class="action-btn action-btn-inline" type="button">
+                                <span class="btn-icon"><i data-lucide="scan-eye"></i></span>
+                                <span>扫描全部站点</span>
+                            </button>
+                            <button id="saveMonitorSettingsBtn" class="action-btn primary action-btn-inline" type="button">
+                                <span class="btn-icon"><i data-lucide="save"></i></span>
+                                <span>保存监控设置</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="monitor-settings-grid">
+                        <div class="form-group">
+                            <label class="checkbox-label">
+                                <input type="checkbox" id="monitorEnabled">
+                                <span>启用定时监控调度器</span>
+                            </label>
+                        </div>
+                        <div class="form-group">
+                            <label for="monitorPollSeconds">到期检查频率（秒）</label>
+                            <input type="number" id="monitorPollSeconds" min="5" placeholder="30">
+                        </div>
+                        <div class="form-group">
+                            <label for="monitorNotifyTiming">默认通知时机</label>
+                            <select id="monitorNotifyTiming" class="filter-select">
+                                <option value="back_in_stock">无货转有货时通知</option>
+                                <option value="every_scan_if_in_stock">每次扫描到有货都通知</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="monitor-channels-grid">
+                        <article class="monitor-channel-card">
+                            <div class="monitor-channel-title">Telegram</div>
+                            <label class="checkbox-label">
+                                <input type="checkbox" id="telegramEnabled">
+                                <span>启用 Telegram 通知</span>
+                            </label>
+                            <div class="form-group">
+                                <label for="telegramBotToken">Bot Token</label>
+                                <input type="text" id="telegramBotToken" placeholder="Telegram Bot Token">
+                            </div>
+                            <div class="form-group">
+                                <label for="telegramChatId">Chat ID</label>
+                                <input type="text" id="telegramChatId" placeholder="Telegram Chat ID">
+                            </div>
+                        </article>
+                        <article class="monitor-channel-card">
+                            <div class="monitor-channel-title">QQ</div>
+                            <label class="checkbox-label">
+                                <input type="checkbox" id="qqEnabled">
+                                <span>启用 QQ 机器人通知</span>
+                            </label>
+                            <div class="form-group">
+                                <label for="qqWebhookUrl">Webhook URL</label>
+                                <input type="url" id="qqWebhookUrl" placeholder="QQ Webhook URL">
+                            </div>
+                        </article>
+                        <article class="monitor-channel-card">
+                            <div class="monitor-channel-title">企微</div>
+                            <label class="checkbox-label">
+                                <input type="checkbox" id="wecomEnabled">
+                                <span>启用企微机器人通知</span>
+                            </label>
+                            <div class="form-group">
+                                <label for="wecomWebhookUrl">Webhook URL</label>
+                                <input type="url" id="wecomWebhookUrl" placeholder="企微 Webhook URL">
+                            </div>
+                        </article>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="monitorTemplate">默认通知模板</label>
+                        <textarea id="monitorTemplate" class="monitor-textarea" rows="6" placeholder="填写通知模板，支持 {site_name} 等变量"></textarea>
+                    </div>
+                </section>
+
+                <section class="panel">
+                    <div class="panel-heading">
+                        <div>
+                            <h2>站点监控列表</h2>
+                            <p>按站点配置扫描间隔、库存判断规则、通知时机和渠道覆盖。</p>
+                        </div>
+                    </div>
+                    <div class="monitor-sites-grid" id="monitorSitesGrid"></div>
+                </section>
+
+                <section class="panel">
+                    <div class="panel-heading compact">
+                        <div>
+                            <h2>最近扫描结果</h2>
+                            <p>查看最近扫描状态、命中的产品数量和错误信息。</p>
+                        </div>
+                    </div>
+                    <div class="table-container monitor-table-container">
+                        <table class="data-table monitor-history-table">
+                            <thead>
+                                <tr>
+                                    <th>站点</th>
+                                    <th>状态</th>
+                                    <th>结果</th>
+                                    <th>产品数</th>
+                                    <th>完成时间</th>
+                                    <th>错误信息</th>
+                                </tr>
+                            </thead>
+                            <tbody id="monitorScansTableBody">
+                                <tr class="loading-row">
+                                    <td colspan="6">正在加载...</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+
+                <section class="panel">
+                    <div class="panel-heading compact">
+                        <div>
+                            <h2>最近通知记录</h2>
+                            <p>查看各渠道的发送结果、触发原因和失败信息。</p>
+                        </div>
+                    </div>
+                    <div class="table-container monitor-table-container">
+                        <table class="data-table monitor-history-table">
+                            <thead>
+                                <tr>
+                                    <th>站点</th>
+                                    <th>渠道</th>
+                                    <th>触发原因</th>
+                                    <th>发送结果</th>
+                                    <th>发送时间</th>
+                                    <th>错误信息</th>
+                                </tr>
+                            </thead>
+                            <tbody id="monitorNotificationsTableBody">
+                                <tr class="loading-row">
+                                    <td colspan="6">正在加载...</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+            </div>
+        </main>
+    </div>
+
+    <div class="modal hidden" id="siteModal" aria-hidden="true">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div>
+                    <span class="eyebrow">Configuration</span>
+                    <h2 id="modalTitle">新增网站</h2>
+                </div>
+                <button class="modal-close" id="closeModal" type="button" aria-label="关闭弹窗">
+                    <i data-lucide="x"></i>
+                </button>
+            </div>
+
+            <form id="siteForm" class="modal-form">
+                <div class="form-group">
+                    <label for="siteId">网站 ID</label>
+                    <input type="text" id="siteId" required placeholder="如: vmrack">
+                </div>
+                <div class="form-group">
+                    <label for="siteName">网站名称</label>
+                    <input type="text" id="siteName" required placeholder="如: VMRack">
+                </div>
+                <div class="form-group">
+                    <label for="siteUrl">网站 URL</label>
+                    <input type="url" id="siteUrl" required placeholder="如: https://www.vmrack.net">
+                </div>
+                <div class="form-group">
+                    <label class="checkbox-label">
+                        <input type="checkbox" id="siteEnabled" checked>
+                        <span>启用该站点</span>
+                    </label>
+                </div>
+                <div class="form-actions">
+                    <button type="submit" class="action-btn primary">保存配置</button>
+                    <button type="button" class="action-btn secondary" id="cancelModal">取消</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="modal hidden" id="confirmModal" aria-hidden="true">
+        <div class="modal-content modal-content-danger">
+            <div class="modal-header">
+                <div>
+                    <span class="eyebrow">Danger Zone</span>
+                    <h2 id="confirmTitle">删除网站配置</h2>
+                </div>
+                <button class="modal-close" id="closeConfirmModal" type="button" aria-label="关闭确认弹窗">
+                    <i data-lucide="x"></i>
+                </button>
+            </div>
+            <div class="confirm-copy" id="confirmMessage">确认后将从当前配置中移除该站点。</div>
+            <div class="form-actions">
+                <button type="button" class="action-btn secondary" id="cancelConfirm">取消</button>
+                <button type="button" class="action-btn danger" id="confirmDelete">确认删除</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="toast-stack" id="toastStack" aria-live="polite" aria-atomic="true"></div>
+
+    <script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+    <script src="static/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,19 @@
+# Python runtime artifacts
+__pycache__/
+*.py[cod]
+
+# Local logs
+.server.out.log
+.server.err.log
+
+# Runtime state and local databases
+config/
+data/
+docs/
+data/*.db
+data/monitor_state.json
+data/vmiss_batch_state.json
+
+# Scratch and generated test data
+tmp/
+tmp_*.html
